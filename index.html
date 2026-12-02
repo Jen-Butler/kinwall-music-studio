@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Music Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <!-- Home: pick what to do. -->
+    <section id="home" class="screen home">
+      <h1><span aria-hidden="true">🎹</span> Music Studio</h1>
+      <p class="dim" id="hello">Play, make your own songs, and learn the notes.</p>
+      <div class="cards">
+        <button class="card" data-go="songs"><span class="card-emoji" aria-hidden="true">🎼</span><span class="card-title">Song Maker</span><span class="card-sub" id="subSongs">Make your own songs</span></button>
+        <button class="card" data-go="piano"><span class="card-emoji" aria-hidden="true">🎹</span><span class="card-title">Piano</span><span class="card-sub">Play anything you like</span></button>
+        <button class="card" data-go="echo"><span class="card-emoji" aria-hidden="true">👂</span><span class="card-title">Echo</span><span class="card-sub" id="subEcho">Listen, then play it back</span></button>
+        <button class="card" data-go="read"><span class="card-emoji" aria-hidden="true">📖</span><span class="card-title">Read Notes</span><span class="card-sub" id="subRead">Learn the notes on the staff</span></button>
+      </div>
+      <p class="dim" id="noSound" hidden>This device can't play sound here, so the music will be silent.</p>
+    </section>
+
+    <!-- Piano: free play. -->
+    <section id="piano" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" data-home><span aria-hidden="true">←</span> Back</button>
+        <h2>Piano</h2>
+        <span class="bar-end"></span>
+      </header>
+      <div class="stage">
+        <div class="now">
+          <div class="staff" id="pianoStaff" aria-hidden="true"></div>
+          <p class="big-name" id="pianoName" aria-live="polite">Play a key</p>
+        </div>
+        <div class="tools">
+          <div class="seg" id="pianoInst" role="group" aria-label="Sound"></div>
+          <button class="plain" id="pianoLabels" aria-pressed="true">ABC on the keys</button>
+          <span class="pair"><button class="plain" id="octDown">◀ Lower</button><button class="plain" id="octUp">Higher ▶</button></span>
+        </div>
+      </div>
+      <div class="keys" id="pianoKeys"></div>
+    </section>
+
+    <!-- My songs. -->
+    <section id="songs" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" data-home><span aria-hidden="true">←</span> Back</button>
+        <h2>My songs</h2>
+        <button class="go" id="newSong"><span aria-hidden="true">＋</span> New song</button>
+      </header>
+      <p class="dim center" id="songsNote"></p>
+      <ul class="song-list" id="songList"></ul>
+    </section>
+
+    <!-- Song Maker: one song. -->
+    <section id="maker" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" id="makerBack"><span aria-hidden="true">←</span> Songs</button>
+        <input id="songName" type="text" maxlength="30" aria-label="Song name" autocomplete="off">
+        <button class="go" id="makerPlay">▶ Play</button>
+      </header>
+      <div class="tools">
+        <div class="tool"><span>Speed</span><span class="seg" id="mkTempo" role="group" aria-label="Speed"></span></div>
+        <div class="tool"><span>Sound</span><span class="seg" id="mkInst" role="group" aria-label="Sound"></span></div>
+        <div class="tool"><span>Note length</span><span class="seg" id="mkLen" role="group" aria-label="Note length"></span></div>
+        <div class="tool"><span>Notes to use</span><span class="seg" id="mkScale" role="group" aria-label="Notes to use"></span></div>
+        <button class="plain" id="mkUndo">↩ Undo</button>
+      </div>
+      <div class="grid-wrap" id="gridWrap"><div class="grid" id="grid"></div></div>
+      <p class="say" id="makerSay" aria-live="polite">Tap the grid to add a note. Tap a note to take it away.</p>
+      <div class="tools foot">
+        <button class="plain" id="mkMore">➕ More room</button>
+        <button class="plain" id="mkClear">Clear the notes</button>
+        <button class="plain danger" id="mkDelete">Delete this song</button>
+      </div>
+    </section>
+
+    <!-- Echo: hear a tune, play it back. -->
+    <section id="echo" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" data-home><span aria-hidden="true">←</span> Back</button>
+        <h2>Echo</h2>
+        <span class="level" id="echoLevel"></span>
+      </header>
+      <div class="stage">
+        <p class="prompt" id="echoSay" aria-live="polite"></p>
+        <p class="dots" id="echoDots" aria-hidden="true"></p>
+        <div class="tools">
+          <button class="plain" id="echoAgain">🔊 Hear it again</button>
+          <button class="plain" id="echoShow">💡 Show me</button>
+        </div>
+      </div>
+      <div class="keys" id="echoKeys"></div>
+    </section>
+
+    <!-- Read Notes: a note on the staff, answered on the keys. -->
+    <section id="read" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" data-home><span aria-hidden="true">←</span> Back</button>
+        <h2>Read Notes</h2>
+        <span class="level" id="readLevel"></span>
+      </header>
+      <div class="stage">
+        <div class="staff big" id="readStaff"></div>
+        <p class="prompt" id="readSay" aria-live="polite"></p>
+        <p class="dim center" id="readHelp" hidden></p>
+        <div class="tools"><button class="plain" id="readHint">💡 Help</button></div>
+      </div>
+      <div class="keys" id="readKeys"></div>
+    </section>
+  </main>
+  <!-- Classic scripts, not type="module" (plugins can't use modules). kinwall.js first. -->
+  <script src="kinwall.js"></script>
+  <script src="music.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

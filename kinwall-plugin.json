@@ -1,0 +1,17 @@
+{
+  "id": "music-studio",
+  "name": "Music Studio",
+  "version": "1.1.1",
+  "description": "A piano to play, a song maker for writing and saving your own songs, and two games that grow with you: Echo for playing tunes back by ear, and Read Notes for learning the staff.",
+  "entry": "index.html",
+  "emoji": "🎹",
+  "color": "#3FA7D6",
+  "categories": [
+    "Music",
+    "Creativity"
+  ],
+  "ages": {
+    "min": 6
+  },
+  "author": "Jen Butler"
+}

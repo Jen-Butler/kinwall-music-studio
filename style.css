@@ -1,0 +1,134 @@
+/* Kinwall passes the family's theme as --kw-* variables and sets data-theme on <html> (kinwall.js).
+   These fallbacks are for previewing outside Kinwall. */
+:root {
+  --kw-bg: #FFF8F2; --kw-card: #FFFFFF; --kw-text: #3D2B24; --kw-dim: #7A6158; --kw-accent: #E07A55; --kw-accent-ink: #3A1D10; --kw-border: #EADFD6;
+  --kw-font: system-ui, sans-serif;
+  /* One color for each letter name, always shown with its letter. */
+  --n-C: #E8615A; --n-D: #F0963C; --n-E: #E6C229; --n-F: #5BB85D; --n-G: #3FA7D6; --n-A: #6C6FD9; --n-B: #B565C9;
+  --white-key: #FFFFFF; --black-key: #2B2B33; --key-edge: #B9B1AA; --good: #2E9E5B; --show: #F2B632;
+}
+[data-theme="dark"] { --white-key: #F1EEE9; --black-key: #17171C; --key-edge: #6E6862; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* No pinch or double-tap zoom (with the viewport meta): a child zooms in and gets lost. */
+html, body { touch-action: pan-x pan-y; margin: 0; height: 100%; background: var(--kw-bg); color: var(--kw-text); font-family: var(--kw-font); }
+main { height: 100%; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 2.2em; }
+h2 { font-size: 1.35em; }
+.dim { color: var(--kw-dim); font-weight: 700; }
+.center { text-align: center; }
+button, input { font: inherit; }
+button { font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--kw-text); outline-offset: 2px; }
+button[aria-disabled="true"], button:disabled { opacity: 0.45; cursor: default; }
+.plain { min-height: 48px; padding: 8px 16px; border: 2px solid var(--kw-border); border-radius: 999px; background: var(--kw-card); color: var(--kw-text); flex: none; }
+.plain[aria-pressed="true"] { border-color: var(--kw-accent); box-shadow: inset 0 0 0 2px var(--kw-accent); }
+.plain.danger { color: #B3261E; }
+[data-theme="dark"] .plain.danger { color: #FF9A92; }
+.go { min-height: 52px; padding: 8px 22px; border: none; border-radius: 999px; background: var(--kw-accent); color: var(--kw-accent-ink); font-size: 1.1em; flex: none; }
+
+/* ---------- Home ---------- */
+.home { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: 100%; max-width: 720px; }
+.card { min-height: 150px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 3px solid var(--kw-border); border-radius: 28px; background: var(--kw-card); color: var(--kw-text); }
+.card:first-child { border-color: var(--kw-accent); }
+.card-emoji { font-size: 3em; line-height: 1.1; }
+.card-title { font-size: 1.4em; }
+.card-sub { color: var(--kw-dim); font-weight: 700; }
+
+/* ---------- Every mode: a bar on top, the keys or grid below ---------- */
+.mode { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; }
+.bar { display: flex; align-items: center; gap: 10px; flex: none; }
+.bar h2 { flex: 1; min-width: 0; text-align: center; }
+.bar-end { width: 96px; flex: none; }
+.bar input { flex: 1; min-width: 0; min-height: 48px; padding: 6px 14px; border: 2px solid var(--kw-border); border-radius: 16px; background: var(--kw-card); color: var(--kw-text); font-weight: 800; font-size: 1.1em; }
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; flex: none; }
+.tools.foot { justify-content: space-between; }
+.tool { display: flex; align-items: center; gap: 6px; font-weight: 800; color: var(--kw-dim); }
+.pair { display: flex; gap: 6px; }
+.seg { display: inline-flex; border: 2px solid var(--kw-border); border-radius: 999px; overflow: hidden; background: var(--kw-card); }
+.seg button { min-height: 44px; padding: 6px 13px; border: none; background: transparent; color: var(--kw-text); }
+.seg button[aria-pressed="true"] { background: var(--kw-accent); color: var(--kw-accent-ink); }
+.prompt { font-size: 1.5em; font-weight: 800; min-height: 1.3em; }
+.say { min-height: 1.5em; text-align: center; font-weight: 700; color: var(--kw-dim); flex: none; }
+.big-name { font-size: 2.2em; font-weight: 800; min-width: 5em; }
+.now { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.level { display: flex; align-items: center; gap: 4px; font-weight: 800; flex: none; }
+.level button { width: 44px; height: 44px; border: 2px solid var(--kw-border); border-radius: 50%; background: var(--kw-card); color: var(--kw-text); }
+.level b { min-width: 4.6em; text-align: center; }
+.dots { font-size: 1.6em; letter-spacing: 0.25em; min-height: 1.2em; }
+
+/* ---------- The staff ---------- */
+.staff { width: 200px; color: var(--kw-text); }
+.staff.big { width: min(360px, 70vw); }
+.staff svg { display: block; width: 100%; height: auto; }
+.staff .head { fill: var(--kw-accent); stroke: var(--kw-accent); }
+
+/* ---------- The keyboard ---------- */
+.keys { position: relative; flex: none; height: clamp(120px, 30vh, 240px); border-radius: 0 0 14px 14px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.key { position: absolute; top: 0; padding: 0 0 8px; display: flex; align-items: flex-end; justify-content: center; border: 1px solid var(--key-edge); font-weight: 800; }
+.key.white { height: 100%; background: var(--white-key); color: #3D2B24; border-radius: 0 0 10px 10px; }
+.key.black { height: 60%; background: var(--black-key); color: #FFFFFF; border-radius: 0 0 8px 8px; z-index: 2; font-size: 0.78em; padding-bottom: 5px; }
+.key .tag { pointer-events: none; }
+.keys.no-labels .tag { visibility: hidden; }
+.key.down { filter: brightness(0.86); transform: translateY(2px); }
+.key.black.down { filter: brightness(1.7); }
+/* Lit keys also get a mark, so color isn't the only sign. */
+.key.lit { background: var(--kw-accent); color: var(--kw-accent-ink); }
+.key.good { background: var(--good); color: #FFFFFF; }
+.key.show { background: var(--show); color: #3D2B24; }
+.key.show::before, .key.lit::before { content: '●'; position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 0.9em; }
+.key.good::before { content: '✓'; position: absolute; top: 8px; left: 0; right: 0; text-align: center; }
+
+/* ---------- My songs ---------- */
+.song-list { list-style: none; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 640px; margin: 0 auto; overflow-y: auto; padding-bottom: 8px; }
+.song-list li { display: flex; gap: 8px; }
+.song-open { flex: 1; min-width: 0; min-height: 68px; padding: 8px 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border: 3px solid var(--kw-border); border-radius: 20px; background: var(--kw-card); color: var(--kw-text); text-align: left; }
+.song-open span { color: var(--kw-dim); font-weight: 700; font-size: 0.9em; }
+.song-play { width: 68px; min-height: 68px; border: none; border-radius: 20px; background: var(--kw-accent); color: var(--kw-accent-ink); font-size: 1.3em; flex: none; }
+
+/* ---------- The song grid ---------- */
+.grid-wrap { flex: 1; min-height: 120px; overflow: auto; border: 3px solid var(--kw-border); border-radius: 16px; background: var(--kw-card); touch-action: pan-x pan-y; }
+.grid { position: relative; --cw: 46px; --rh: 40px; --lw: 46px; }
+.grid .row { position: absolute; left: 0; right: 0; height: var(--rh); border-bottom: 1px solid var(--kw-border);
+  background-image: linear-gradient(to right, var(--kw-border) 2px, transparent 2px), linear-gradient(to right, var(--kw-border) 1px, transparent 1px);
+  background-size: calc(var(--cw) * 4) 100%, var(--cw) 100%; background-position: var(--lw) 0, var(--lw) 0; background-repeat: repeat-x; }
+.grid .row.sharp { background-color: rgba(127, 127, 127, 0.12); }
+.grid .lab { position: sticky; left: 0; z-index: 3; width: var(--lw); height: 100%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #2B2018; border-right: 2px solid var(--kw-border); }
+.grid .note { position: absolute; z-index: 2; height: calc(var(--rh) - 6px); display: flex; align-items: center; padding-left: 8px; border-radius: 10px; font-weight: 800; color: #2B2018; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22); pointer-events: none; overflow: hidden; }
+.grid .playhead { position: absolute; top: 0; bottom: 0; width: var(--cw); z-index: 1; background: var(--kw-accent); opacity: 0.28; pointer-events: none; }
+.c-C { background: var(--n-C); } .c-D { background: var(--n-D); } .c-E { background: var(--n-E); } .c-F { background: var(--n-F); }
+.c-G { background: var(--n-G); } .c-A { background: var(--n-A); color: #FFFFFF !important; } .c-B { background: var(--n-B); color: #FFFFFF !important; }
+
+/* Short screens (a phone on its side): tighter, so the keys and grid keep their room. */
+@media (max-height: 520px) {
+  .mode { gap: 6px; padding: 6px 10px 8px; }
+  .plain { min-height: 44px; padding: 4px 12px; }
+  .go { min-height: 44px; }
+  .seg button { min-height: 40px; padding: 4px 10px; }
+  .prompt { font-size: 1.2em; }
+  .big-name { font-size: 1.5em; }
+  .staff { width: 130px; } .staff.big { width: 170px; }
+  .keys { height: clamp(96px, 34vh, 160px); }
+  .stage { flex-direction: row; flex-wrap: wrap; }
+  .tool > span:first-child { display: none; }
+  .say { display: none; }
+  .grid-wrap { min-height: 96px; }
+}
+@media (max-width: 520px) {
+  .cards { grid-template-columns: 1fr; }
+  .card { min-height: 104px; }
+  .tool { flex-direction: column; gap: 2px; font-size: 0.85em; }
+  .bar-end { width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .key.down { transform: none; } }
+.still .key.down { transform: none; }
+/* Big screens (a wall display): the staff and note name are easy to see from across the room. */
+@media (min-width: 900px) and (min-height: 700px) {
+  #piano .staff { width: 320px; }
+  .big-name { font-size: 3.6em; }
+  .staff.big { width: 420px; }
+  .prompt { font-size: 1.8em; }
+}
