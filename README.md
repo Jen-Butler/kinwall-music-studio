@@ -3,6 +3,7 @@
 A Kinwall activity for young musicians, ages 6 and up. Everything is saved for each person.
 
 - **Song Maker:** tap a grid to write a song, pick its speed and sound, play it back and keep up to 24 songs.
+- **Code a Song:** snap blocks together to program music. Thirteen challenges teach steps in order, repeats, repeats inside repeats, named parts and a "higher/lower" variable; each has a block limit that makes the idea worth using. A free studio keeps up to 12 code songs, and **See the code** shows the same program as JavaScript, lit up line by line as it plays.
 - **Piano:** a playable keyboard (several fingers at once) that shows each note on the staff.
 - **Echo:** hear a tune and play it back. Twelve levels, from three lit keys to seven notes by ear.
 - **Read Notes:** a note on the staff, answered on the keys. Ten levels, treble clef first, then bass.

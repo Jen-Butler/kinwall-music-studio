@@ -3,14 +3,16 @@
 ;(function () {
   var M = window.Music, Sound = window.Sound
   var el = function (id) { return document.getElementById(id) }
-  var SCREENS = ['home', 'piano', 'songs', 'maker', 'echo', 'read']
+  var SCREENS = ['home', 'piano', 'songs', 'maker', 'echo', 'read', 'code', 'coder']
   var INST_NAMES = { piano: 'Piano', musicbox: 'Music box', flute: 'Flute', robot: 'Robot' }
   var MAX_SONGS = 24
+  var MAX_CODE = 12
 
   var ctx = null
   var connected = false // Kinwall answered and this person's saved things are loaded
-  var progress = { echo: { level: 1, streak: 0, misses: 0 }, read: { level: 1, streak: 0, misses: 0, weak: {} }, piano: { inst: 'piano', labels: true } }
+  var progress = { echo: { level: 1, streak: 0, misses: 0 }, read: { level: 1, streak: 0, misses: 0, weak: {} }, piano: { inst: 'piano', labels: true }, code: { done: {}, showCode: false } }
   var songs = {} // id -> song
+  var programs = {} // id -> a Code a Song program
   var screen = 'home'
 
   // ---------- Small helpers ----------
@@ -208,6 +210,7 @@
   function show(name) {
     clearTimers(); player.stop(); Sound.allUp()
     if (screen === 'maker') flushSong()
+    if (screen === 'coder') flushCode()
     screen = name
     for (var i = 0; i < SCREENS.length; i++) el(SCREENS[i]).hidden = SCREENS[i] !== name
     if (name === 'home') paintHome()
@@ -215,6 +218,7 @@
     if (name === 'songs') paintSongs()
     if (name === 'echo') openEcho()
     if (name === 'read') openRead()
+    if (name === 'code') paintCodeHub()
   }
   function paintHome() {
     var name = ctx && ctx.member ? ctx.member.name : ''
@@ -223,6 +227,8 @@
     el('subSongs').textContent = n === 0 ? 'Make your own songs' : n === 1 ? 'You have 1 song' : 'You have ' + n + ' songs'
     el('subEcho').textContent = 'Listen, then play it back · Level ' + progress.echo.level
     el('subRead').textContent = 'Learn the notes on the staff · Level ' + progress.read.level
+    var solved = doneCount()
+    el('subCode').textContent = solved === 0 ? 'Snap blocks together to program music' : solved + ' of ' + M.CHALLENGES.length + ' challenges done'
     el('noSound').hidden = Sound.works()
   }
   var cards = document.querySelectorAll('[data-go]')
@@ -432,6 +438,365 @@
     show('songs')
   })
 
+  // ---------- Code a Song: the challenges and her own code songs ----------
+  function doneCount() { var n = 0; for (var i = 0; i < M.CHALLENGES.length; i++) if (progress.code.done[M.CHALLENGES[i].id]) n++; return n }
+  var tries = {} // challenge id -> the program she was building, kept while the activity is open
+  function paintCodeHub() {
+    var list = el('challengeList'), next = -1, i
+    list.textContent = ''
+    for (i = 0; i < M.CHALLENGES.length; i++) if (next < 0 && !progress.code.done[M.CHALLENGES[i].id]) next = i
+    M.CHALLENGES.forEach(function (ch, n) {
+      var li = document.createElement('li'), b = document.createElement('button'), done = !!progress.code.done[ch.id]
+      b.className = 'challenge' + (done ? ' done' : '') + (n === next ? ' next' : '')
+      b.innerHTML = '<span class="num"></span><b></b><span class="idea"></span>'
+      b.children[0].textContent = done ? '✓' : String(n + 1)
+      b.children[1].textContent = ch.title
+      b.children[2].textContent = ch.idea + (done ? ' · Done' : n === next ? ' · Up next' : '')
+      b.onclick = function () { openChallenge(n) }
+      li.appendChild(b); list.appendChild(li)
+    })
+    var ids = Object.keys(programs).sort().reverse(), mine = el('codeList')
+    mine.textContent = ''
+    ids.forEach(function (id) {
+      var prog = programs[id], li = document.createElement('li')
+      var open = document.createElement('button'), play = document.createElement('button'), n = M.blockCount(prog)
+      open.className = 'song-open'
+      open.innerHTML = '<b></b><span></span>'
+      open.children[0].textContent = prog.name
+      open.children[1].textContent = n === 1 ? '1 block' : n + ' blocks'
+      open.onclick = function () { openProgram(id) }
+      play.className = 'song-play'
+      play.textContent = '▶'
+      play.setAttribute('aria-label', 'Play ' + prog.name)
+      play.onclick = function () {
+        if (play.textContent === '■') { player.stop(); return }
+        if (player.play({ tempo: prog.tempo, inst: prog.inst, notes: M.compile(prog).notes }, null, function () { play.textContent = '▶' })) play.textContent = '■'
+      }
+      li.appendChild(play); li.appendChild(open)
+      mine.appendChild(li)
+    })
+    var full = ids.length >= MAX_CODE
+    el('newCode').disabled = full
+    el('codeNote').textContent = ids.length === 0 ? 'None yet. Tap New code song to program your own music!' : full ? 'That is as many as fit. Delete one to make room for a new one.' : ''
+  }
+  el('newCode').onclick = function () {
+    if (Object.keys(programs).length >= MAX_CODE) return
+    var id = 'c' + Date.now().toString(36), n = Object.keys(programs).length + 1, names = {}
+    for (var k in programs) names[programs[k].name] = true
+    while (names['Code song ' + n]) n++
+    programs[id] = M.cleanProgram({ name: 'Code song ' + n })
+    save('code-' + id, programs[id])
+    openProgram(id)
+  }
+
+  // ---------- Code a Song: building a program ----------
+  // code: { prog, ch (a challenge, or null for her own), n, id, tab ('main' | 'A' | 'B'),
+  //         list + index (where the next block goes), sel (the block being changed), undo, dirty, timer }
+  var code = null
+  var ALL_BLOCKS = ['note', 'rest', 'repeat', 'part', 'shift']
+  var LEN_WORDS = { 1: 'short', 2: 'long', 4: 'longer' }
+  function openChallenge(n) {
+    var ch = M.CHALLENGES[n]
+    show('coder')
+    code = { prog: tries[ch.id] || M.cleanProgram({ name: ch.title }), ch: ch, n: n, id: null, tab: 'main', undo: [], sel: null }
+    tries[ch.id] = code.prog
+    startCoder()
+    el('coderSay').textContent = ch.say
+  }
+  function openProgram(id) {
+    show('coder')
+    code = { prog: programs[id], ch: null, n: -1, id: id, tab: 'main', undo: [], sel: null, dirty: false, timer: null }
+    startCoder()
+    el('coderSay').textContent = M.blockCount(code.prog) ? 'Tap a block to change it. Tap ＋ to choose where the next one goes.' : 'Tap a note below to add your first block.'
+  }
+  function startCoder() {
+    var own = !code.ch
+    el('coderTitle').hidden = own; el('codeName').hidden = !own
+    el('coderTitle').textContent = own ? '' : (code.n + 1) + '. ' + code.ch.title
+    el('codeName').value = code.prog.name
+    el('hearGoal').hidden = own; el('hearGoal').textContent = '🔊 Hear the goal'
+    el('coderNext').hidden = true
+    el('coderSpeed').hidden = !own; el('coderSound').hidden = !own; el('coderDelete').hidden = !own
+    el('coderPlay').textContent = '▶ Play'
+    if (own) {
+      seg(el('cdTempo'), [[80, 'Slow'], [110, 'Medium'], [140, 'Fast']], function () { return code.prog.tempo }, function (v) { code.prog.tempo = v; codeChanged(true) })
+      seg(el('cdInst'), M.INSTRUMENTS.map(function (i) { return [i, INST_NAMES[i]] }), function () { return code.prog.inst }, function (v) { code.prog.inst = v; Sound.note(67, 0.4, v); codeChanged(true) })
+    }
+    el('coderCode').setAttribute('aria-pressed', String(progress.code.showCode))
+    el('codeView').hidden = !progress.code.showCode
+    setTab('main')
+  }
+  function offers(kind) { return !code.ch || code.ch.blocks.indexOf(kind) >= 0 }
+  function listOf(tab) { return tab === 'main' ? code.prog.main : code.prog.parts[tab] }
+  function setTab(tab) {
+    code.tab = tab
+    code.list = listOf(tab); code.index = code.list.length; code.sel = null
+    var tabs = [['main', 'Song']]
+    if (offers('part')) for (var i = 0; i < M.PART_NAMES.length; i++) tabs.push([M.PART_NAMES[i], 'Part ' + M.PART_NAMES[i]])
+    el('coderTabs').hidden = tabs.length < 2
+    seg(el('coderTabs'), tabs, function () { return code.tab }, function (v) { player.stop(); setTab(v) })
+    paintCoder()
+  }
+  /** Where a block lives: { list, index, depth } (depth counts the repeats around it). */
+  function locate(block, list, depth) {
+    list = list || listOf(code.tab); depth = depth || 0
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] === block) return { list: list, index: i, depth: depth }
+      if (list[i].t === 'repeat') { var found = locate(block, list[i].body, depth + 1); if (found) return found }
+    }
+    return null
+  }
+  function depthOf(target, list, depth) {
+    list = list || listOf(code.tab); depth = depth || 0
+    if (list === target) return depth
+    for (var i = 0; i < list.length; i++) if (list[i].t === 'repeat') { var d = depthOf(target, list[i].body, depth + 1); if (d >= 0) return d }
+    return -1
+  }
+  /** Remembers the program as it is, so Undo can bring it back. */
+  function remember() {
+    code.undo.push(JSON.stringify(code.prog)); if (code.undo.length > 40) code.undo.shift()
+  }
+  function codeChanged(quiet) {
+    el('coderNext').hidden = true
+    if (!code.ch) {
+      code.dirty = true
+      clearTimeout(code.timer)
+      code.timer = setTimeout(flushCode, 1200)
+    }
+    if (!quiet) { player.stop(); paintCoder() }
+  }
+  function flushCode() {
+    if (!code || code.ch || !code.dirty) return
+    clearTimeout(code.timer)
+    code.dirty = false
+    code.prog.name = code.prog.name.trim().slice(0, 30) || 'My code song'
+    save('code-' + code.id, code.prog)
+  }
+  function addBlock(block) {
+    if (M.blockCount(code.prog) >= M.CODE_LIMITS.blocks) { el('coderSay').textContent = 'That is as many blocks as fit. Try a Repeat to do more with fewer!'; return }
+    remember()
+    code.list.splice(code.index, 0, block)
+    code.sel = block
+    if (block.t === 'repeat') { code.list = block.body; code.index = 0 } // the next block goes inside it
+    else code.index++
+    if (block.t === 'note') Sound.note(block.n, 0.3, code.prog.inst)
+    codeChanged()
+  }
+  function select(block) {
+    var at = locate(block)
+    if (!at) return
+    code.sel = block; code.list = at.list; code.index = at.index + 1
+    if (block.t === 'note') Sound.note(block.n, 0.3, code.prog.inst)
+    paintCoder()
+  }
+  function blockWord(b) {
+    if (b.t === 'note') return M.name(b.n) + (M.octave(b.n) === 4 ? '' : ' high') + ', ' + LEN_WORDS[b.len]
+    if (b.t === 'rest') return 'Rest, ' + LEN_WORDS[b.len]
+    if (b.t === 'repeat') return 'Repeat ' + b.times + ' times'
+    if (b.t === 'part') return 'Play Part ' + b.name
+    return (b.by > 0 ? 'Higher by ' + b.by : 'Lower by ' + -b.by)
+  }
+  var blockEls = [] // [block, element] for lighting blocks up while the song plays
+  var lineEls = []  // [block, element] for the written code
+  function paintCoder() {
+    var box = el('program')
+    box.textContent = ''
+    blockEls = []
+    box.appendChild(paintList(listOf(code.tab), true))
+    paintBlockEdit(); paintPalette(); paintCode()
+    var n = M.blockCount(code.prog), count = el('blockCount')
+    count.textContent = code.ch ? n + ' of ' + code.ch.max + (code.ch.max === 1 ? ' block' : ' blocks') : n === 1 ? '1 block' : n + ' blocks'
+    count.className = 'count' + (code.ch && n > code.ch.max ? ' over' : '')
+    el('coderUndo').disabled = code.undo.length === 0
+  }
+  function slot(list, index, label) {
+    var here = code.list === list && code.index === index
+    var b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'slot' + (here ? ' here' : '')
+    b.textContent = '＋'
+    b.setAttribute('aria-label', label + (here ? ' (the next block goes here)' : ''))
+    b.onclick = function (e) { e.stopPropagation(); code.list = list; code.index = index; code.sel = null; paintCoder() }
+    return b
+  }
+  function paintList(list, root) {
+    var row = document.createElement('div')
+    row.className = 'blocks' + (root ? ' root' : '')
+    for (var i = 0; i < list.length; i++) {
+      if (code.list === list && code.index === i && i < list.length) row.appendChild(cursorMark())
+      row.appendChild(paintBlock(list[i]))
+    }
+    row.appendChild(slot(list, list.length, root ? 'Add at the end' : 'Add inside this repeat'))
+    return row
+  }
+  function cursorMark() { var c = document.createElement('span'); c.className = 'cursor'; c.setAttribute('aria-hidden', 'true'); return c }
+  function paintBlock(b) {
+    var picked = code.sel === b, node
+    if (b.t === 'repeat') {
+      node = document.createElement('div')
+      node.className = 'blk repeat' + (picked ? ' picked' : '')
+      var head = document.createElement('button')
+      head.type = 'button'; head.className = 'repeat-head'
+      head.textContent = '🔁 Repeat ' + b.times + '×'
+      head.setAttribute('aria-label', blockWord(b)); head.setAttribute('aria-pressed', String(picked))
+      head.onclick = function () { select(b) }
+      node.appendChild(head)
+      node.appendChild(paintList(b.body, false))
+    } else {
+      node = document.createElement('button')
+      node.type = 'button'
+      node.className = 'blk ' + b.t + (b.t === 'note' ? ' c-' + M.name(b.n).charAt(0) : '') + ((b.t === 'note' || b.t === 'rest') ? ' len' + b.len : '') + (picked ? ' picked' : '')
+      node.textContent = b.t === 'note' ? M.name(b.n) + (M.octave(b.n) === 4 ? '' : '′') : b.t === 'rest' ? 'Rest' : b.t === 'part' ? '▶ Part ' + b.name : (b.by > 0 ? '⬆ Higher ' + b.by : '⬇ Lower ' + -b.by)
+      node.setAttribute('aria-label', blockWord(b)); node.setAttribute('aria-pressed', String(picked))
+      node.onclick = function () { select(b) }
+    }
+    blockEls.push([b, node])
+    return node
+  }
+  function tool(text, label, fn, off) {
+    var b = document.createElement('button')
+    b.type = 'button'; b.className = 'plain'; b.textContent = text
+    if (label) b.setAttribute('aria-label', label)
+    b.disabled = !!off
+    b.onclick = fn
+    return b
+  }
+  function change(fn) { remember(); fn(); codeChanged() }
+  function paintBlockEdit() {
+    var box = el('blockEdit'), b = code.sel
+    box.textContent = ''
+    if (!b) { var hint = document.createElement('span'); hint.className = 'dim'; hint.textContent = M.blockCount(code.prog) ? 'Tap a block to change it.' : ''; box.appendChild(hint); return }
+    var at = locate(b), name = document.createElement('b')
+    name.textContent = blockWord(b)
+    box.appendChild(name)
+    if (b.t === 'note' || b.t === 'rest') {
+      var lens = document.createElement('span'); lens.className = 'seg'; lens.setAttribute('role', 'group'); lens.setAttribute('aria-label', 'How long')
+      seg(lens, [[1, 'Short'], [2, 'Long'], [4, 'Longer']], function () { return b.len }, function (v) { if (v !== b.len) change(function () { b.len = v }) })
+      box.appendChild(lens)
+    }
+    if (b.t === 'repeat') {
+      box.appendChild(tool('−', 'Fewer times', function () { change(function () { b.times-- }) }, b.times <= 2))
+      box.appendChild(tool('＋', 'More times', function () { change(function () { b.times++ }) }, b.times >= M.CODE_LIMITS.times))
+    }
+    if (b.t === 'shift') {
+      var step = function (d) { var v = b.by + d; if (v === 0) v += d; return v }
+      box.appendChild(tool('⬇', 'Lower', function () { change(function () { b.by = step(-1) }) }, step(-1) < -M.CODE_LIMITS.shift))
+      box.appendChild(tool('⬆', 'Higher', function () { change(function () { b.by = step(1) }) }, step(1) > M.CODE_LIMITS.shift))
+    }
+    box.appendChild(tool('◀ Earlier', 'Move earlier', function () { change(function () { at.list.splice(at.index, 1); at.list.splice(at.index - 1, 0, b); code.index = at.index }) }, at.index === 0))
+    box.appendChild(tool('Later ▶', 'Move later', function () { change(function () { at.list.splice(at.index, 1); at.list.splice(at.index + 1, 0, b); code.index = at.index + 2 }) }, at.index >= at.list.length - 1))
+    var rm = tool('✕ Remove', 'Remove this block', function () { change(function () { at.list.splice(at.index, 1); code.sel = null; code.list = at.list; code.index = at.index }) })
+    rm.className = 'plain danger'
+    box.appendChild(rm)
+  }
+  function paintPalette() {
+    var box = el('palette'), depth = depthOf(code.list)
+    box.textContent = ''
+    var add = function (text, cls, label, make, off) {
+      var b = document.createElement('button')
+      b.type = 'button'; b.className = 'blk ' + cls; b.textContent = text
+      b.setAttribute('aria-label', 'Add ' + label)
+      b.disabled = !!off
+      b.onclick = function () { addBlock(make()) }
+      box.appendChild(b)
+    }
+    if (offers('note')) M.CODE_NOTES.forEach(function (n) {
+      add(M.name(n) + (M.octave(n) === 4 ? '' : '′'), 'note c-' + M.name(n).charAt(0), M.name(n) + (M.octave(n) === 4 ? '' : ' high'), function () { return { t: 'note', n: n, len: 1 } })
+    })
+    if (offers('rest')) add('Rest', 'rest', 'a rest', function () { return { t: 'rest', len: 1 } })
+    if (offers('repeat')) add('🔁 Repeat', 'repeat-add', 'a repeat', function () { return { t: 'repeat', times: 2, body: [] } }, depth >= M.CODE_LIMITS.depth)
+    if (offers('part') && code.tab === 'main') M.PART_NAMES.forEach(function (p) { add('▶ Part ' + p, 'part', 'play Part ' + p, function () { return { t: 'part', name: p } }) })
+    if (offers('shift')) {
+      add('⬆ Higher', 'shift', 'higher', function () { return { t: 'shift', by: 1 } })
+      add('⬇ Lower', 'shift', 'lower', function () { return { t: 'shift', by: -1 } })
+    }
+  }
+  function paintCode() {
+    var box = el('codeView')
+    lineEls = []
+    if (box.hidden) return
+    box.textContent = ''
+    var lines = M.toCode(code.prog)
+    if (!lines.length) { var none = document.createElement('p'); none.className = 'dim'; none.textContent = 'Your blocks show up here as written code.'; box.appendChild(none) }
+    lines.forEach(function (l) {
+      var d = document.createElement('div')
+      d.className = 'line' + (l.block && l.block === code.sel ? ' picked' : '')
+      d.style.paddingLeft = (8 + l.indent * 22) + 'px'
+      d.textContent = l.text
+      box.appendChild(d)
+      if (l.block) lineEls.push([l.block, d])
+    })
+  }
+  function light(chain) {
+    var i
+    for (i = 0; i < blockEls.length; i++) blockEls[i][1].classList.toggle('playing', chain.indexOf(blockEls[i][0]) >= 0)
+    for (i = 0; i < lineEls.length; i++) lineEls[i][1].classList.toggle('playing', chain.indexOf(lineEls[i][0]) >= 0)
+  }
+  el('coderPlay').onclick = function () {
+    if (!code) return
+    if (player.timer) { player.stop(); return }
+    var out = M.compile(code.prog), next = 0, say = el('coderSay'), tune = { tempo: code.prog.tempo, inst: code.prog.inst, notes: out.notes }
+    var lastStep = -1, end = M.songEnd(tune), mine = code
+    var ok = player.play(tune, function (step) {
+      var chain = null
+      lastStep = step
+      while (next < out.marks.length && out.marks[next][0] <= step) chain = out.marks[next++][1]
+      if (chain) light(chain)
+    }, function () {
+      el('coderPlay').textContent = '▶ Play'
+      light([])
+      if (code === mine && lastStep >= end - 1) afterPlay(out) // only a song heard to the end is checked
+    })
+    if (ok) { el('coderPlay').textContent = '■ Stop'; el('coderNext').hidden = true }
+    else say.textContent = code.ch ? code.ch.say : 'Add some note blocks first, then tap Play.'
+  }
+  function afterPlay(out) {
+    var say = el('coderSay')
+    if (!code) return
+    if (!code.ch) { if (out.cut) say.textContent = 'That song is so long it stops early. Fewer repeats will fit.'; return }
+    var result = M.judge(code.ch, code.prog)
+    if (result === 'wrong') { say.textContent = 'Not the goal tune yet. Hear the goal again and compare.'; return }
+    if (result === 'long') { say.textContent = 'That is the tune! Now make it with ' + code.ch.max + ' blocks or fewer.'; return }
+    var first = !progress.code.done[code.ch.id]
+    progress.code.done[code.ch.id] = true
+    if (first) saveProgress()
+    Sound.yes()
+    var last = code.n >= M.CHALLENGES.length - 1
+    say.textContent = last ? 'You solved the last challenge! Now code a song of your own.' : 'You did it! ' + (code.ch.max > 1 && M.blockCount(code.prog) < code.ch.max ? 'And with fewer blocks than allowed!' : 'That is exactly the goal tune.')
+    el('coderNext').hidden = last
+  }
+  el('coderNext').onclick = function () { if (code && code.ch && code.n < M.CHALLENGES.length - 1) openChallenge(code.n + 1) }
+  el('hearGoal').onclick = function () {
+    if (!code || !code.ch) return
+    var btn = el('hearGoal')
+    if (btn.textContent === '■ Stop') { player.stop(); return }
+    if (player.play({ tempo: 110, inst: 'piano', notes: M.goalOf(code.ch) }, null, function () { btn.textContent = '🔊 Hear the goal' })) btn.textContent = '■ Stop'
+  }
+  el('coderUndo').onclick = function () {
+    if (!code || !code.undo.length) return
+    var back = M.cleanProgram(JSON.parse(code.undo.pop()))
+    code.prog.main = back.main; code.prog.parts = back.parts
+    code.list = listOf(code.tab); code.index = code.list.length; code.sel = null
+    codeChanged()
+  }
+  el('coderCode').onclick = function () {
+    progress.code.showCode = !progress.code.showCode
+    el('coderCode').setAttribute('aria-pressed', String(progress.code.showCode))
+    el('codeView').hidden = !progress.code.showCode
+    saveProgress()
+    paintCode()
+  }
+  el('codeName').addEventListener('input', function () { if (code && !code.ch) { code.prog.name = el('codeName').value; codeChanged(true) } })
+  el('coderBack').onclick = function () { show('code') }
+  twoTaps(el('coderDelete'), 'Tap again to delete', function () {
+    if (!code || code.ch) return
+    var id = code.id
+    clearTimeout(code.timer); code = null
+    delete programs[id]
+    save('code-' + id, null)
+    show('code')
+  })
+
   // ---------- Echo ----------
   var echoKeys = null, echo = null // { tune, pos, phase, missed, helped }
   function openEcho() {
@@ -598,7 +963,7 @@
   })
 
   function cleanProgress(p) {
-    var out = { echo: { level: 1, streak: 0, misses: 0 }, read: { level: 1, streak: 0, misses: 0, weak: {} }, piano: { inst: 'piano', labels: true } }
+    var out = { echo: { level: 1, streak: 0, misses: 0 }, read: { level: 1, streak: 0, misses: 0, weak: {} }, piano: { inst: 'piano', labels: true }, code: { done: {}, showCode: false } }
     if (!p || typeof p !== 'object') return out
     var lvl = function (v, max) { return typeof v === 'number' && v >= 1 && v <= max ? Math.floor(v) : 1 }
     if (p.echo) out.echo.level = lvl(p.echo.level, M.ECHO.length)
@@ -607,6 +972,10 @@
       if (p.read.weak && typeof p.read.weak === 'object') for (var k in p.read.weak) if (typeof p.read.weak[k] === 'number' && p.read.weak[k] > 0) out.read.weak[k] = Math.min(3, Math.floor(p.read.weak[k]))
     }
     if (p.piano) { if (M.INSTRUMENTS.indexOf(p.piano.inst) >= 0) out.piano.inst = p.piano.inst; out.piano.labels = p.piano.labels !== false }
+    if (p.code && typeof p.code === 'object') {
+      for (var c = 0; c < M.CHALLENGES.length; c++) if (p.code.done && p.code.done[M.CHALLENGES[c].id]) out.code.done[M.CHALLENGES[c].id] = true
+      out.code.showCode = p.code.showCode === true
+    }
     return out
   }
 
@@ -620,17 +989,20 @@
     return Kinwall.load()
   }).then(function (saved) {
     saved = saved || {}
-    var made = songs // anything made before the saved things arrived is kept
-    songs = {}
+    var made = songs, coded = programs // anything made before the saved things arrived is kept
+    songs = {}; programs = {}
     for (var key in saved) {
+      if (key.indexOf('code-') === 0) { var prog = M.cleanProgram(saved[key]); if (prog) programs[key.slice(5)] = prog }
       if (key.indexOf('song-') !== 0) continue
       var song = M.cleanSong(saved[key])
       if (song) songs[key.slice(5)] = song
     }
     connected = true
     for (var id in made) { songs[id] = made[id]; save('song-' + id, made[id]) }
+    for (var cid in coded) { programs[cid] = coded[cid]; save('code-' + cid, coded[cid]) }
     if (saved.progress) progress = cleanProgress(saved.progress)
     if (screen === 'home') paintHome()
     if (screen === 'songs') paintSongs()
+    if (screen === 'code') paintCodeHub()
   }).catch(function () { /* no Kinwall: play without saving */ })
 })()

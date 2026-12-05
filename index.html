@@ -17,6 +17,7 @@
         <button class="card" data-go="piano"><span class="card-emoji" aria-hidden="true">🎹</span><span class="card-title">Piano</span><span class="card-sub">Play anything you like</span></button>
         <button class="card" data-go="echo"><span class="card-emoji" aria-hidden="true">👂</span><span class="card-title">Echo</span><span class="card-sub" id="subEcho">Listen, then play it back</span></button>
         <button class="card" data-go="read"><span class="card-emoji" aria-hidden="true">📖</span><span class="card-title">Read Notes</span><span class="card-sub" id="subRead">Learn the notes on the staff</span></button>
+        <button class="card wide" data-go="code"><span class="card-emoji" aria-hidden="true">🧩</span><span class="card-title">Code a Song</span><span class="card-sub" id="subCode">Snap blocks together to program music</span></button>
       </div>
       <p class="dim" id="noSound" hidden>This device can't play sound here, so the music will be silent.</p>
     </section>
@@ -73,6 +74,52 @@
         <button class="plain" id="mkMore">➕ More room</button>
         <button class="plain" id="mkClear">Clear the notes</button>
         <button class="plain danger" id="mkDelete">Delete this song</button>
+      </div>
+    </section>
+
+    <!-- Code a Song: the challenges and her own code songs. -->
+    <section id="code" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" data-home><span aria-hidden="true">←</span> Back</button>
+        <h2>Code a Song</h2>
+        <button class="go" id="newCode"><span aria-hidden="true">＋</span> New code song</button>
+      </header>
+      <div class="code-hub">
+        <h3>Challenges</h3>
+        <ol class="challenge-list" id="challengeList"></ol>
+        <h3>My code songs</h3>
+        <p class="dim center" id="codeNote"></p>
+        <ul class="song-list" id="codeList"></ul>
+      </div>
+    </section>
+
+    <!-- Code a Song: one program, for a challenge or one of her own. -->
+    <section id="coder" class="screen mode" hidden>
+      <header class="bar">
+        <button class="plain" id="coderBack"><span aria-hidden="true">←</span> Back</button>
+        <h2 id="coderTitle"></h2>
+        <input id="codeName" type="text" maxlength="30" aria-label="Song name" autocomplete="off">
+        <button class="go" id="coderPlay">▶ Play</button>
+      </header>
+      <p class="say coder-say" id="coderSay" aria-live="polite"></p>
+      <div class="tools">
+        <button class="plain" id="hearGoal">🔊 Hear the goal</button>
+        <span class="count" id="blockCount"></span>
+        <button class="go" id="coderNext" hidden>Next challenge ▶</button>
+        <span class="seg" id="coderTabs" role="group" aria-label="Which part to build"></span>
+      </div>
+      <div class="coder-body">
+        <div class="program" id="program" role="group" aria-label="Your program"></div>
+        <div class="code" id="codeView" aria-label="The same program as written code" hidden></div>
+      </div>
+      <div class="tools block-edit" id="blockEdit"></div>
+      <div class="palette" id="palette" role="group" aria-label="Blocks to add"></div>
+      <div class="tools foot">
+        <button class="plain" id="coderUndo">↩ Undo</button>
+        <button class="plain" id="coderCode" aria-pressed="false">{ } See the code</button>
+        <div class="tool" id="coderSpeed"><span>Speed</span><span class="seg" id="cdTempo" role="group" aria-label="Speed"></span></div>
+        <div class="tool" id="coderSound"><span>Sound</span><span class="seg" id="cdInst" role="group" aria-label="Sound"></span></div>
+        <button class="plain danger" id="coderDelete">Delete this song</button>
       </div>
     </section>
 

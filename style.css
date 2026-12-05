@@ -36,6 +36,8 @@ button[aria-disabled="true"], button:disabled { opacity: 0.45; cursor: default; 
 .card-emoji { font-size: 3em; line-height: 1.1; }
 .card-title { font-size: 1.4em; }
 .card-sub { color: var(--kw-dim); font-weight: 700; }
+.card.wide { grid-column: 1 / -1; min-height: 104px; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
+.card.wide .card-emoji { font-size: 2.4em; }
 
 /* ---------- Every mode: a bar on top, the keys or grid below ---------- */
 .mode { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; }
@@ -102,6 +104,47 @@ button[aria-disabled="true"], button:disabled { opacity: 0.45; cursor: default; 
 .c-C { background: var(--n-C); } .c-D { background: var(--n-D); } .c-E { background: var(--n-E); } .c-F { background: var(--n-F); }
 .c-G { background: var(--n-G); } .c-A { background: var(--n-A); color: #FFFFFF !important; } .c-B { background: var(--n-B); color: #FFFFFF !important; }
 
+/* ---------- Code a Song ---------- */
+.code-hub { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 760px; margin: 0 auto; padding-bottom: 8px; }
+.code-hub h3 { margin: 6px 0 0; font-size: 1.1em; color: var(--kw-dim); }
+.code-hub .song-list { overflow: visible; max-width: none; flex: none; }
+.challenge-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.challenge { width: 100%; min-height: 68px; padding: 8px 14px; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; border: 3px solid var(--kw-border); border-radius: 20px; background: var(--kw-card); color: var(--kw-text); }
+.challenge .num { grid-row: 1 / 3; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--kw-border); font-size: 1.1em; }
+.challenge .idea { color: var(--kw-dim); font-weight: 700; font-size: 0.88em; }
+.challenge.done .num { background: var(--good); border-color: var(--good); color: #FFFFFF; }
+.challenge.next { border-color: var(--kw-accent); }
+.coder-say { min-height: 1.4em; color: var(--kw-text); font-size: 1.1em; }
+.count { font-weight: 800; color: var(--kw-dim); }
+.count.over { color: #B3261E; }
+[data-theme="dark"] .count.over { color: #FF9A92; }
+.count.over::after { content: ' · too many'; }
+.coder-body { flex: 1; min-height: 110px; display: flex; gap: 10px; }
+.program, .code { flex: 1; min-width: 0; overflow: auto; border: 3px solid var(--kw-border); border-radius: 16px; background: var(--kw-card); padding: 10px; touch-action: pan-x pan-y; }
+.code { flex: 0 1 38%; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; font-size: 0.95em; line-height: 1.7; white-space: pre; text-align: left; }
+.code .line { border-radius: 8px; padding-right: 8px; border-left: 4px solid transparent; }
+.code .line.picked { border-left-color: var(--kw-accent); }
+.code .line.playing { background: var(--show); color: #3D2B24; }
+.blocks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.blk { min-height: 48px; min-width: 48px; padding: 4px 12px; border: none; border-radius: 12px; font-weight: 800; color: #2B2018; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22); flex: none; }
+.blk.len2 { min-width: 76px; } .blk.len4 { min-width: 116px; }
+.blk.rest { background: transparent; color: var(--kw-text); border: 2px dashed var(--kw-dim); box-shadow: none; }
+.blk.part { background: var(--kw-text); color: var(--kw-bg); }
+.blk.shift { background: var(--kw-card); color: var(--kw-text); border: 2px solid var(--kw-text); }
+.blk.repeat-add { background: var(--kw-card); color: var(--kw-text); border: 3px solid var(--kw-accent); }
+.blk.repeat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; background: transparent; border: 3px solid var(--kw-accent); border-radius: 16px; box-shadow: none; color: var(--kw-text); max-width: 100%; }
+.repeat-head { min-height: 44px; padding: 4px 12px; border: none; border-radius: 10px; background: var(--kw-accent); color: var(--kw-accent-ink); flex: none; }
+.blk.repeat > .blocks { flex: 1; min-width: 60px; }
+.blk.picked, .blk.repeat.picked > .repeat-head { outline: 4px solid var(--kw-text); outline-offset: 2px; }
+.blk.playing, .blk.repeat.playing > .repeat-head { transform: translateY(-4px); box-shadow: 0 0 0 4px var(--show), 0 6px 0 rgba(0, 0, 0, 0.22); }
+.still .blk.playing, .still .blk.repeat.playing > .repeat-head { transform: none; }
+.slot { width: 44px; height: 44px; border: 2px dashed var(--kw-border); border-radius: 12px; background: transparent; color: var(--kw-dim); flex: none; }
+.slot.here { border: 3px solid var(--kw-accent); color: var(--kw-text); background: rgba(127, 127, 127, 0.12); }
+.cursor { width: 5px; height: 44px; border-radius: 3px; background: var(--kw-accent); flex: none; }
+.block-edit { min-height: 52px; }
+.palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; padding: 8px; border-radius: 16px; background: rgba(127, 127, 127, 0.1); }
+#coderTitle { font-size: 1.2em; }
+
 /* Short screens (a phone on its side): tighter, so the keys and grid keep their room. */
 @media (max-height: 520px) {
   .mode { gap: 6px; padding: 6px 10px 8px; }
@@ -116,14 +159,27 @@ button[aria-disabled="true"], button:disabled { opacity: 0.45; cursor: default; 
   .tool > span:first-child { display: none; }
   .say { display: none; }
   .grid-wrap { min-height: 96px; }
+  .coder-body { min-height: 84px; }
+  .blk { min-height: 44px; min-width: 44px; padding: 2px 10px; }
+  .palette { padding: 4px; gap: 6px; }
+  .block-edit { min-height: 44px; }
+  .palette, .block-edit, #coder .tools { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  .block-edit > b { flex: none; }
+  #coder .tools > * { flex: none; }
 }
 @media (max-width: 520px) {
   .cards { grid-template-columns: 1fr; }
   .card { min-height: 104px; }
   .tool { flex-direction: column; gap: 2px; font-size: 0.85em; }
   .bar-end { width: 0; }
+  .coder-body { flex-direction: column; min-height: 200px; }
+  .code { flex: 0 1 34%; }
+  /* One row each that slides sideways, so the program keeps its room. */
+  .palette, .block-edit { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  .block-edit > b { flex: none; }
+  #newCode { font-size: 0.95em; padding: 8px 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .key.down { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .key.down, .blk.playing, .blk.repeat.playing > .repeat-head { transform: none; } }
 .still .key.down { transform: none; }
 /* Big screens (a wall display): the staff and note name are easy to see from across the room. */
 @media (min-width: 900px) and (min-height: 700px) {

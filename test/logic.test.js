@@ -97,3 +97,97 @@ test('adding and removing notes on the grid', () => {
   assert.deepEqual(M.toggleNote([], 31, 60, 4, 32), [[31, 60, 1]]) // and at the end of the song
   assert.deepEqual(M.toggleNote([[0, 60, 1]], 0, 64, 1, 32), [[0, 60, 1], [0, 64, 1]]) // chords are fine
 })
+
+// ---------- Code a Song ----------
+const note = (n, len = 1) => ({ t: 'note', n, len })
+const repeat = (times, body) => ({ t: 'repeat', times, body })
+
+test('a program plays its blocks in order, and a repeat plays its blocks again', () => {
+  const out = M.compile({ main: [note(60), repeat(2, [note(64), { t: 'rest', len: 2 }]), note(67, 4)] })
+  assert.deepEqual(out.notes, [[0, 60, 1], [1, 64, 1], [4, 64, 1], [7, 67, 4]])
+  assert.equal(out.steps, 11)
+  assert.equal(out.cut, false)
+})
+
+test('a part plays wherever the song asks for it, and a missing part plays nothing', () => {
+  const prog = { main: [{ t: 'part', name: 'A' }, note(67), { t: 'part', name: 'A' }, { t: 'part', name: 'B' }], parts: { A: [note(60), note(62)] } }
+  assert.deepEqual(M.compile(prog).notes.map(n => n[1]), [60, 62, 67, 60, 62])
+})
+
+test('higher and lower move every note after them along the white keys', () => {
+  const up = M.compile({ main: [repeat(8, [note(60), { t: 'shift', by: 1 }])] })
+  assert.deepEqual(up.notes.map(n => n[1]), [60, 62, 64, 65, 67, 69, 71, 72])
+  const down = M.compile({ main: [{ t: 'shift', by: -2 }, note(64), note(60)] })
+  assert.deepEqual(down.notes.map(n => n[1]), [60, 57])
+  assert.equal(M.shifted(96, 5), 96, 'never off the end of the piano')
+})
+
+test('the marks say which blocks are sounding, with the repeats and parts around them', () => {
+  const inner = note(60), loop = repeat(2, [inner]), call = { t: 'part', name: 'A' }
+  const out = M.compile({ main: [call], parts: { A: [loop] } })
+  assert.deepEqual(out.marks.map(m => m[0]), [0, 1])
+  assert.deepEqual(out.marks[1][1], [call, loop, inner])
+})
+
+test('a song that would never end is cut short', () => {
+  const out = M.compile({ main: [repeat(8, [repeat(8, [repeat(8, [note(60, 4)])])])] })
+  assert.equal(out.cut, true)
+  assert.ok(out.steps <= M.CODE_LIMITS.steps)
+})
+
+test('the written code is real JavaScript for the same program', () => {
+  const prog = { main: [repeat(2, [{ t: 'part', name: 'A' }, repeat(3, [note(72, 2)]), { t: 'shift', by: -1 }]), { t: 'rest', len: 4 }], parts: { A: [note(60)], B: [] } }
+  assert.deepEqual(M.toCode(prog).map(l => '  '.repeat(l.indent) + l.text), [
+    'let shift = 0',
+    'function partA() {',
+    '  play("C")',
+    '}',
+    'for (let i = 0; i < 2; i++) {',
+    '  partA()',
+    '  for (let j = 0; j < 3; j++) {',
+    '    play("C5", 2)',
+    '  }',
+    '  shift -= 1',
+    '}',
+    'rest(4)',
+  ])
+  // It really runs, and plays what compile() says.
+  const played = []
+  const code = M.toCode(prog).map(l => l.text).join('\n')
+  let at = 0, sh = 0
+  const names = { C: 60, C5: 72 }
+  new Function('play', 'rest', code.replace(/let shift = 0/, '').replace(/shift ([-+])= (\d+)/g, 'shiftBy($1$2)').replace(/^/, 'const shiftBy = v => { sh(v) }\n').replace(/\bsh\(v\)/, 'play.shift(v)'))(
+    Object.assign((n, len = 1) => { played.push([at, M.shifted(names[n], sh), len]); at += len }, { shift: v => { sh += v } }), len => { at += len })
+  assert.deepEqual(played, M.compile(prog).notes)
+})
+
+test('saved programs are cleaned: bad blocks dropped, limits kept, parts cannot play parts', () => {
+  const p = M.cleanProgram({ name: '  Mine ', tempo: 999, main: [note(60, 3), { t: 'boom' }, repeat(99, [note(200), note(62)]), { t: 'part', name: 'Z' }, { t: 'shift', by: 0 }],
+    parts: { A: [{ t: 'part', name: 'B' }, note(64)] } })
+  assert.equal(p.name, 'Mine'); assert.equal(p.tempo, 110)
+  assert.deepEqual(p.main, [note(60, 1), repeat(8, [note(62)])])
+  assert.deepEqual(p.parts, { A: [note(64)], B: [] })
+  assert.equal(M.cleanProgram(null), null)
+  const deep = M.cleanProgram({ main: [repeat(2, [repeat(2, [repeat(2, [repeat(2, [note(60)])])])])] })
+  assert.equal(JSON.stringify(deep).split('repeat').length - 1, M.CODE_LIMITS.depth)
+})
+
+test('every challenge can be solved with the blocks it offers, and needs its idea', () => {
+  const ids = new Set()
+  for (const ch of M.CHALLENGES) {
+    assert.ok(!ids.has(ch.id), ch.id); ids.add(ch.id)
+    const answer = M.cleanProgram(ch.answer)
+    assert.deepEqual(M.compile(answer).notes, M.goalOf(ch), ch.id + ': the answer survives cleaning')
+    assert.equal(M.judge(ch, answer), 'solved', ch.id)
+    assert.ok(M.goalOf(ch).length >= 3, ch.id)
+    const used = new Set(); const walk = l => l.forEach(b => { used.add(b.t); if (b.body) walk(b.body) })
+    walk(answer.main); walk(answer.parts.A); walk(answer.parts.B)
+    for (const t of used) assert.ok(ch.blocks.includes(t), ch.id + ' offers ' + t)
+    // Writing every note out by hand is too many blocks once repeats, parts or shifts are the lesson.
+    const flat = { main: M.goalOf(ch).map(n => note(n[1], n[2])), parts: {} }
+    if (ch.idea !== 'Steps in order') assert.ok(M.blockCount(flat) > ch.max, ch.id + ' cannot be done note by note')
+    assert.equal(M.judge(ch, { main: [note(61)], parts: {} }), 'wrong')
+  }
+  const loop = M.CHALLENGES.find(c => c.id === 'loop')
+  assert.equal(M.judge(loop, { main: Array.from({ length: 8 }, () => note(60)), parts: {} }), 'long')
+})

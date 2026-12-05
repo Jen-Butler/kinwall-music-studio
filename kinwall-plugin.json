@@ -1,14 +1,15 @@
 {
   "id": "music-studio",
   "name": "Music Studio",
-  "version": "1.1.1",
-  "description": "A piano to play, a song maker for writing and saving your own songs, and two games that grow with you: Echo for playing tunes back by ear, and Read Notes for learning the staff.",
+  "version": "1.2.0",
+  "description": "A piano to play, a song maker, and Code a Song: snap blocks together to program music with repeats, parts and real code to read. Plus two games that grow with you: Echo for playing tunes back by ear, and Read Notes for learning the staff.",
   "entry": "index.html",
   "emoji": "🎹",
   "color": "#3FA7D6",
   "categories": [
     "Music",
-    "Creativity"
+    "Creativity",
+    "Coding"
   ],
   "ages": {
     "min": 6
